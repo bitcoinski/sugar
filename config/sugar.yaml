@@ -3,7 +3,17 @@ sugar:
   # Core Loop Settings
   loop_interval: 300  # 5 minutes between cycles
   max_concurrent_work: 3  # Execute multiple tasks per cycle
-  dry_run: false  # Use real Claude Code CLI
+  dry_run: false  # Use real AI agent CLI
+  
+  # Backend Executor Selection
+  # -----------------------------------------------------------------
+  # Sugar supports multiple AI backend executors:
+  # - "claude": Use Claude Code CLI (default)
+  # - "goose": Use Goose AI agent (https://github.com/block/goose)
+  # - "auto": Try Claude first, fall back to Goose if unavailable
+  # -----------------------------------------------------------------
+  executor:
+    backend: "goose" # claude | goose | auto
   
   # Claude Code Integration
   claude:
@@ -33,6 +43,31 @@ sugar:
     context_strategy: "project"       # project|task_type|session
     max_context_age_hours: 24         # Hours before starting fresh session
     context_sharing: "same_type"      # same_type|all|none
+    
+  # Goose AI Agent Integration
+  # -----------------------------------------------------------------
+  # Goose is an open-source AI agent from Block (https://github.com/block/goose)
+  # It provides an alternative to Claude Code with support for multiple
+  # AI providers including OpenAI, Anthropic, and OpenRouter.
+  # 
+  # To use Goose as your backend:
+  #   1. Install Goose: https://github.com/block/goose#installation
+  #   2. Set executor.backend: "goose" above
+  #   3. Configure your preferred provider and model below
+  # -----------------------------------------------------------------
+  goose:
+    command: "goose"                  # Path to Goose CLI
+    timeout: 1800                     # 30 minutes max per task
+    profile: "default"                # Goose profile to use
+    
+    # AI Provider Configuration
+    # Goose supports multiple providers - configure your preferred one
+    provider: "ollama"           # openai | anthropic | openrouter
+    model: "llama4:16x17b"       # Model to use with the provider
+    
+    # Session Management
+    session_name: "sugar-session"     # Base name for Goose sessions
+    resume_session: true              # Resume previous session if available
     
   # Work Discovery
   discovery:
@@ -115,14 +150,14 @@ sugar:
     code_quality:
       enabled: true
       root_path: ".."  # Path to analyze
-      file_extensions: [".py", ".js", ".ts", ".jsx", ".tsx"]
+      file_extensions: [".py", ".js", ".ts", ".jsx", ".tsx", ".rs", ".go", ".sh", ".sql", ".md", ".cls", ".java", ".cpp", ".c", ".h"]
       excluded_dirs: [
         "node_modules", ".git", "__pycache__", 
         "venv", ".venv", "env", ".env", "ENV", 
         "env.bak", "venv.bak", "virtualenv",
         "build", "dist", ".tox", ".nox",
         "coverage", "htmlcov", ".pytest_cache",
-        ".sugar", ".claude"
+        ".sugar", ".claude", ".git", ".github", ".vscode", ".idea", ".DS_Store", ".env", ".env.local", ".env.development.local", ".env.test.local", ".env.production.local"
       ]
       max_files_per_scan: 50
       

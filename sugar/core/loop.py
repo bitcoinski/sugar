@@ -15,6 +15,7 @@ from ..discovery.code_quality import CodeQualityScanner
 from ..discovery.test_coverage import TestCoverageAnalyzer
 from ..executor.claude_wrapper import ClaudeWrapper
 from ..executor.agent_sdk_executor import AgentSDKExecutor
+from ..executor.goose_wrapper import GooseWrapper
 from ..storage.work_queue import WorkQueue
 from ..learning.feedback_processor import FeedbackProcessor
 from ..learning.adaptive_scheduler import AdaptiveScheduler
@@ -101,24 +102,85 @@ class SugarLoop:
 
     def _create_executor(self):
         """Create the appropriate executor based on configuration"""
-        claude_config = self.config["sugar"]["claude"].copy()
-        claude_config["dry_run"] = self.config["sugar"]["dry_run"]
-        claude_config["database_path"] = self.config["sugar"]["storage"]["database"]
+        # Get backend selection (claude, goose, or auto)
+        executor_config = self.config["sugar"].get("executor", {})
+        backend = executor_config.get("backend", "claude")
 
-        # Check which executor to use (default to sdk for v3.0+)
+        dry_run = self.config["sugar"]["dry_run"]
+        database_path = self.config["sugar"]["storage"]["database"]
+
+        if backend == "goose":
+            return self._create_goose_executor(dry_run)
+        elif backend == "claude":
+            return self._create_claude_executor(dry_run, database_path)
+        elif backend == "auto":
+            return self._create_auto_executor(dry_run, database_path)
+        else:
+            logger.warning(
+                f"Unknown backend '{backend}', defaulting to Claude"
+            )
+            return self._create_claude_executor(dry_run, database_path)
+
+    def _create_claude_executor(self, dry_run: bool, database_path: str):
+        """Create a Claude-based executor (SDK or legacy wrapper)"""
+        claude_config = self.config["sugar"]["claude"].copy()
+        claude_config["dry_run"] = dry_run
+        claude_config["database_path"] = database_path
+
+        # Check which Claude executor to use (default to sdk for v3.0+)
         executor_type = claude_config.get("executor", "sdk")
 
         if executor_type == "sdk":
-            logger.info("🚀 Using Agent SDK executor (v3.0)")
+            logger.info("🚀 Using Claude Agent SDK executor (v3.0)")
             return AgentSDKExecutor(claude_config)
         elif executor_type == "legacy":
             logger.info("📦 Using legacy Claude wrapper executor")
             return ClaudeWrapper(claude_config)
         else:
             logger.warning(
-                f"Unknown executor type '{executor_type}', defaulting to SDK"
+                f"Unknown Claude executor type '{executor_type}', defaulting to SDK"
             )
             return AgentSDKExecutor(claude_config)
+
+    def _create_goose_executor(self, dry_run: bool):
+        """Create a Goose-based executor"""
+        goose_config = self.config["sugar"].get("goose", {}).copy()
+        goose_config["dry_run"] = dry_run
+
+        logger.info("🦢 Using Goose AI agent executor")
+        logger.info(
+            f"   Provider: {goose_config.get('provider', 'openai')}, "
+            f"Model: {goose_config.get('model', 'gpt-4o')}"
+        )
+        return GooseWrapper(goose_config)
+
+    def _create_auto_executor(self, dry_run: bool, database_path: str):
+        """Create executor with auto-detection (try Claude first, fall back to Goose)"""
+        import asyncio
+
+        # Try Claude first
+        claude_executor = self._create_claude_executor(dry_run, database_path)
+
+        # Validate Claude availability
+        try:
+            # Run validation synchronously for initialization
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                # We're in an async context, can't block
+                # Default to Claude and let it fail at runtime if unavailable
+                logger.info("🤖 Auto-mode: Defaulting to Claude (async context)")
+                return claude_executor
+            else:
+                is_valid = loop.run_until_complete(claude_executor.validate())
+                if is_valid:
+                    logger.info("🤖 Auto-mode: Using Claude (validated)")
+                    return claude_executor
+        except Exception as e:
+            logger.debug(f"Claude validation failed: {e}")
+
+        # Fall back to Goose
+        logger.info("🦢 Auto-mode: Falling back to Goose")
+        return self._create_goose_executor(dry_run)
 
     async def start(self):
         """Start the autonomous loop"""

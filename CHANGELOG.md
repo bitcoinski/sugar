@@ -5,6 +5,78 @@ All notable changes to the Sugar autonomous development system will be documente
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.0] - 2026-01-06
+
+### 🦢 NEW FEATURE: Goose Backend Executor Support
+
+Sugar now supports [Goose](https://github.com/block/goose) as an alternative AI backend executor to Claude Code, providing users with flexibility to choose their preferred AI agent.
+
+### Added
+
+#### Goose Executor Integration
+- **GooseWrapper executor** - New executor class implementing `BaseExecutor` interface
+  - Executes tasks via `goose run` CLI in non-interactive mode
+  - Supports multiple AI providers (OpenAI, Anthropic, OpenRouter)
+  - Session management and profile selection
+  - Output parsing for files changed, actions taken, and summaries
+  - Dry-run mode for simulation
+
+#### Configuration
+- **Backend selection** - New `executor.backend` config option
+  - `"claude"`: Use Claude Code CLI (default)
+  - `"goose"`: Use Goose AI agent
+  - `"auto"`: Try Claude first, fall back to Goose if unavailable
+- **Goose configuration section** in `config/sugar.yaml`
+  - Provider and model selection
+  - Profile and session management
+  - Timeout configuration
+
+#### Documentation
+- **Goose Integration Guide** - Comprehensive documentation at `docs/user/goose-integration.md`
+  - Installation and configuration
+  - Provider setup
+  - Best practices
+  - Troubleshooting
+
+#### Testing
+- **GooseWrapper tests** - Unit tests in `tests/test_goose_executor.py`
+  - Initialization and configuration tests
+  - Validation tests
+  - Dry run tests
+  - Prompt generation tests
+  - Output parsing tests
+  - Execution tests (mocked)
+
+### Changed
+- **SugarLoop._create_executor()** - Refactored to support multiple backend executors
+  - Separated executor creation into dedicated methods
+  - Added auto-detection logic for fallback support
+- **Executor module** - Added `GooseWrapper` export in `__init__.py`
+
+### Configuration Example
+
+New backend selection in `.sugar/config.yaml`:
+```yaml
+sugar:
+  executor:
+    backend: "goose"  # claude | goose | auto
+  
+  goose:
+    command: "goose"
+    timeout: 1800
+    profile: "default"
+    provider: "openai"
+    model: "gpt-4o"
+```
+
+### Migration Notes
+- Default behavior unchanged (Claude Code)
+- Users opt-in to Goose via `executor.backend` configuration
+- All existing Claude configurations continue working
+- No breaking changes to CLI commands or task management
+
+---
+
 ## [3.0.0] - 2025-12-19
 
 ### 🚀 MAJOR RELEASE: Claude Agent SDK Integration
